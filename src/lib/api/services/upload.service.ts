@@ -5,7 +5,23 @@ import { getCommonHeaderOptions } from './utils';
 import fs from 'fs-extra';
 import path from 'path';
 import mime from 'mime';
+import { nanoid } from 'nanoid';
 import Spinner from '../../../helper/spinner';
+
+/**
+ * Builds a collision-free `file_name` for an upload. The storage bucket does not
+ * allow two files with the same name, so fixed names (sample-upload.*, archive.zip,
+ * user-id based dev files) must be made unique per upload.
+ *
+ * Only use this where the CDN URL is read back from the upload response (or only
+ * its directory is used). Do NOT use it for files that are referenced at build time
+ * as `<cdn-base>/<file-name>` (theme images, fonts, webpack chunks): renaming those
+ * at upload time breaks the references baked into the bundle.
+ */
+export const getUniqueFileName = (filepath: string, prefix?: string): string => {
+    const uniqueName = `${nanoid(9)}-${path.basename(filepath)}`;
+    return prefix ? `${prefix}-${uniqueName}` : uniqueName;
+};
 
 export default {
 
