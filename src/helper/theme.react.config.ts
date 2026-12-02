@@ -2,6 +2,7 @@ import path from "path"
 import TerserPlugin from 'terser-webpack-plugin';
 import webpack, { Configuration } from 'webpack';
 import { mergeWithRules, merge } from 'webpack-merge';
+import { nanoid } from 'nanoid';
 import { getLocalBaseUrl } from './serve.utils';
 const ReactRefreshWebpackPlugin = require('@pmmmwh/react-refresh-webpack-plugin');
 import { CDN_ENTRY_FILE } from './build';
@@ -59,6 +60,10 @@ const baseConfig = (configOptions) => {
             globalObject: 'typeof self !=="undefined" ? self : this',
             // [ext] has "." as prefix
             assetModuleFilename: '[contenthash][ext]',
+            // The asset bucket does not allow two files with the same name, so a
+            // fresh salt per build changes every [contenthash] (js, chunks, css,
+            // images, fonts) while keeping the file name patterns unchanged.
+            ...(!isLocal && { hashSalt: nanoid() }),
         },
         plugins: [
             ...(isLocal && isHMREnabled
