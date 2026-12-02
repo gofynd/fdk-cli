@@ -12,7 +12,7 @@ import { installNpmPackages } from '../helper/utils';
 import { readFile } from '../helper/file.utils';
 import { extensionWebpackConfig } from '../helper/extension.react.config';
 import { webpack } from 'webpack';
-import uploadService from './api/services/upload.service';
+import uploadService, { getUniqueFileName } from './api/services/upload.service';
 import Configstore, { CONFIG_KEYS } from './Config';
 import extensionService from './api/services/extension.service';
 import {
@@ -782,7 +782,7 @@ export default class ExtensionSection {
                 .uploadFile(
                     path.join(BUNDLE_DIR, fileName),
                     'fdk-cli-dev-files',
-                    User.current_user._id,
+                    getUniqueFileName(fileName, User.current_user._id),
                 )
                 .then((response) => {
                     const url = response.complete.cdn.url;

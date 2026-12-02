@@ -119,12 +119,63 @@ const configureWebpack = (config) => {
   return customConfig
 }
 
+// The asset bucket does not allow two files with the same name. file-loader's
+// [contenthash] only depends on file content, so unchanged images/fonts would get
+// the same name on every sync. Prefix the file name (not the folder) with the
+// per-sync ASSET_HASH, the same way js/css bundles are already prefixed.
+function prefixFileName(name, prefix) {
+  if (typeof name === 'function') {
+    return function () {
+      return prefixFileName(name.apply(this, arguments), prefix);
+    };
+  }
+  if (typeof name !== 'string') return name;
+  const index = name.lastIndexOf('/');
+  return name.slice(0, index + 1) + prefix + '_' + name.slice(index + 1);
+}
+
+function prefixLoaderOptions(options, prefix) {
+  const updated = Object.assign({}, options);
+  const fallbackOptions = updated.fallback && updated.fallback.options;
+  if (updated.name) {
+    updated.name = prefixFileName(updated.name, prefix);
+  } else if (!(fallbackOptions && fallbackOptions.name)) {
+    // loader default is "[hash].[ext]"
+    updated.name = prefix + '_[hash].[ext]';
+  }
+  if (fallbackOptions && fallbackOptions.name) {
+    updated.fallback = Object.assign({}, updated.fallback, {
+      options: Object.assign({}, fallbackOptions, {
+        name: prefixFileName(fallbackOptions.name, prefix),
+      }),
+    });
+  }
+  return updated;
+}
+
+function prefixEmittedAssetNames(config, prefix) {
+  const isFileEmittingLoader = (loader) =>
+    /(^|[\\\\/])(file|url)-loader([\\\\/]|$)/.test(loader || '');
+  const visitRule = (rule) => {
+    rule.uses.values().forEach((use) => {
+      if (isFileEmittingLoader(use.get('loader'))) {
+        use.tap((options) => prefixLoaderOptions(options, prefix));
+      }
+    });
+    rule.oneOfs.values().forEach(visitRule);
+  };
+  config.module.rules.values().forEach(visitRule);
+}
+
 const chainWebpack = (config) => {
   config.module.rule('vue').uses.delete('cache-loader');
 
   if (typeof vueChainWebpack == "function") {
     vueChainWebpack(config)
-  } 
+  }
+  if (process.env.BUILD_TYPE === 'sync' && process.env.ASSET_HASH) {
+    prefixEmittedAssetNames(config, process.env.ASSET_HASH);
+  }
   config
     .optimization.splitChunks({
       automaticNameDelimiter: "_"

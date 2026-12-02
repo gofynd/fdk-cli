@@ -131,10 +131,52 @@ function getErrorMessage(error) {
     return 'Something went wrong';
 }
 
-export function responseErrorInterceptor() {
+/**
+ * Builds a readable message for errors returned by cloud storage / CDN
+ * (signed upload URLs, file downloads). Those respond with XML such as
+ * <Error><Code>AccessDenied</Code><Message>..</Message><Details>..</Details></Error>
+ */
+export function getStorageErrorMessage(error): string {
+    const { status, data } = error.response;
+    const body = Buffer.isBuffer(data)
+        ? data.toString('utf8')
+        : typeof data === 'string'
+        ? data
+        : '';
+    const pick = (tag: string) =>
+        body.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1]?.trim();
+    const detail =
+        [pick('Code'), pick('Message'), pick('Details')]
+            .filter(Boolean)
+            .join(': ') || body.trim().slice(0, 500);
+    let file = '';
+    try {
+        // pathname only: the query string of a signed URL contains the signature
+        file = new URL(error.config?.url).pathname;
+    } catch (e) {}
+    return [
+        `Storage request failed with status ${status}`,
+        file && `File: ${file}`,
+        detail,
+    ]
+        .filter(Boolean)
+        .join('\n');
+}
+
+export function responseErrorInterceptor({ isStorageClient = false } = {}) {
     return (error) => {
         // Request made and server responded
         Debug(error);
+        if (isStorageClient && error.response) {
+            // Signed storage URLs and CDN downloads don't use the CLI login, so a
+            // 401/403 here is a storage error (e.g. file name already exists),
+            // not an expired session. Don't log the user out.
+            throw new CommandError(
+                getStorageErrorMessage(error),
+                ErrorCodes.API_ERROR.code,
+                error.response,
+            );
+        }
         if (
             error.response &&
             (error.response.status === 401 || error.response.status === 403)
