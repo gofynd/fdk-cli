@@ -104,6 +104,12 @@ ___
 | [get](#config-get-commands)        | Retrieve current configuration values.|
 | [delete](#config-delete-commands)  (alias: `rm`)    | Delete configuration values.
 
+### GraphQL Commands
+
+| Command Type | Description                          |
+|--------------|--------------------------------------|
+| [graphql introspection-token](#graphql-introspection-token) | Get a 1-hour token for storefront GraphQL schema introspection. |
+
 <div id="debugMode"></div>
 
 
@@ -698,6 +704,44 @@ fdk config rm cafile
 ___
 
 <div id="OtherProjects"></div>
+
+### GraphQL Commands
+
+<div id="graphql-introspection-token"></div>
+
+#### **graphql introspection-token**
+The storefront GraphQL API only answers schema introspection queries (`__schema`, `__type`) when the request carries a valid `x-fp-introspection-token` header. This command gets that token for the organization you are logged in to. Any member of the organization can use it.
+
+The token:
+- is valid for **1 hour**;
+- only allows schema introspection, and is not a login token;
+- is sent **in addition to** your usual `Authorization` header (application id and token).
+
+#### **Syntax**
+```sh
+fdk graphql introspection-token [options]
+```
+
+#### **Command Options**
+| Option    | Description                               |
+|-----------|-------------------------------------------|
+| --raw     | Print only the token (for scripts)        |
+| --json    | Print the token and expiry as JSON        |
+
+#### **Example**
+```sh
+fdk graphql introspection-token
+
+# use it in a script
+export INTROSPECTION_TOKEN=$(fdk graphql introspection-token --raw)
+curl -X POST "https://<api-domain>/service/application/graphql" \
+  -H "Authorization: Bearer <base64(application_id:application_token)>" \
+  -H "x-fp-introspection-token: $INTROSPECTION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ __schema { queryType { name } } }"}'
+```
+
+> Do not share the token or commit it to a repository. With `--verbose`, the token is also written to `debug.log`.
 
 ## Known Issues
 
