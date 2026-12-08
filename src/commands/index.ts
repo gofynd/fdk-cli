@@ -8,6 +8,7 @@ const COMMANDS = [
     require('./extension'),
     require('./binding'),
     require('./config'),
+    require('./graphql'),
 ];
 
 export function registerCommands(program: CommanderStatic) {
