@@ -14,7 +14,9 @@ import glob from 'glob';
 import detect from 'detect-port';
 import chalk from 'chalk';
 import cors from 'cors';
-import UploadService from '../lib/api/services/upload.service';
+import UploadService, {
+    getUniqueFileName,
+} from '../lib/api/services/upload.service';
 import Configstore, { CONFIG_KEYS } from '../lib/Config';
 import { createProxyMiddleware, fixRequestBody } from 'http-proxy-middleware';
 import { addSignatureFn } from '../lib/api/helper/interceptors';
@@ -300,7 +302,7 @@ export async function startServer({ domain, host, isSSR, port }) {
                     await UploadService.uploadFile(
                         BUNDLE_PATH,
                         'fdk-cli-dev-files',
-                        User.current_user._id,
+                        getUniqueFileName(BUNDLE_PATH, User.current_user._id),
                     )
                 ).complete.cdn.url;
             } else {
@@ -628,7 +630,7 @@ export async function startReactServer({ domain, host, isHMREnabled, port }) {
                     const promise = UploadService.uploadFile(
                         path.join(BUNDLE_DIR, fileName),
                         'fdk-cli-dev-files',
-                        User.current_user._id,
+                        getUniqueFileName(fileName, User.current_user._id),
                     ).then((response) => {
                         const url = response.complete.cdn.url;
                         themeURLs[componentName] =

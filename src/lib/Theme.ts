@@ -32,7 +32,7 @@ import * as ReactRouterDOM from 'react-router-dom';
 import { createDirectory, writeFile, readFile } from '../helper/file.utils';
 import { customAlphabet } from 'nanoid';
 import ThemeService from './api/services/theme.service';
-import UploadService from './api/services/upload.service';
+import UploadService, { getUniqueFileName } from './api/services/upload.service';
 import ExtensionService from './api/services/extension.service';
 import {
     DEV_VUE_THEME_ENTRY_FILE,
@@ -1899,10 +1899,12 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
                 'sample-upload.jpeg'
             );
 
+            // Bucket rejects duplicate file names, so the probe file needs a unique
+            // name on every call. Only the directory of its URL is used.
             const response = await UploadService.uploadFile(
                 dummyFile,
                 'application-theme-images',
-                null,
+                getUniqueFileName(dummyFile),
                 'image/jpeg'
             );
 
@@ -1925,10 +1927,12 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
                 'sample-upload.js'
             );
 
+            // Bucket rejects duplicate file names, so the probe file needs a unique
+            // name on every call. Only the directory of its URL is used.
             const response = await UploadService.uploadFile(
                 dummyFile,
                 'application-theme-assets',
-                null,
+                getUniqueFileName(dummyFile),
                 'application/javascript'
             );
 
@@ -2746,6 +2750,7 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
             let res = await UploadService.uploadFile(
                 zipFilePath,
                 'application-theme-src',
+                getUniqueFileName(zipFilePath),
             );
             return res.complete.cdn.url;
         } catch (err) {
@@ -2857,6 +2862,10 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
             assetCdnUrl,
             assetHash,
         });
+        // Asset names are unique per build, so the images/fonts referenced by
+        // this bundle must be uploaded here too (same as theme sync).
+        await Theme.assetsImageUploader();
+        await Theme.assetsFontsUploader();
         let pArr = await Theme.uploadThemeBundle({ assetHash });
         let [cssUrls, commonJsUrl, umdJsUrls] = await Promise.all(pArr);
 
@@ -2931,6 +2940,11 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
         await Theme.validateAvailableSections(available_sections);
 
         Logger.debug('Created section index file');
+
+        // Asset names are unique per build, so the images/fonts referenced by
+        // this bundle must be uploaded here too (same as theme sync).
+        await Theme.assetsImageUploader();
+        await Theme.assetsFontsUploader();
 
         const buildPath = path.join(process.cwd(), Theme.BUILD_FOLDER);
         let pArr = await Theme.uploadReactThemeBundle({ buildPath });
