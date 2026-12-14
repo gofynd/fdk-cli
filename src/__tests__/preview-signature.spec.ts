@@ -54,4 +54,33 @@ describe('buildPreviewSignatureHeaders', () => {
             method: 'POST', host: VECTOR.host, path: VECTOR.path, body: VECTOR.body,
         })).toThrow();
     });
+
+    describe('session key id (x-fp-preview-kid)', () => {
+        const signWith = (kid?: string | null) => buildPreviewSignatureHeaders(VECTOR.secret, {
+            method: 'POST',
+            host: VECTOR.host,
+            path: VECTOR.path,
+            body: VECTOR.body,
+            headers: { 'x-fp-cli': VECTOR.xFpCli, 'x-fp-date': VECTOR.xFpDate },
+            kid,
+        });
+
+        it('without a kid: no kid header, signature unchanged (legacy path)', () => {
+            const out = signWith(null);
+            expect(out['x-fp-preview-kid']).toBeUndefined();
+            expect(out['x-fp-signature']).toBe(VECTOR.expectedSig);
+        });
+
+        it('returns the kid header so callers send exactly what was signed', () => {
+            const out = signWith('0123456789abcdef');
+            expect(out['x-fp-preview-kid']).toBe('0123456789abcdef');
+        });
+
+        it('binds the kid into the signature (different kid => different sig)', () => {
+            const a = signWith('0123456789abcdef')['x-fp-signature'];
+            const b = signWith('fedcba9876543210')['x-fp-signature'];
+            expect(a).not.toBe(VECTOR.expectedSig);
+            expect(a).not.toBe(b);
+        });
+    });
 });

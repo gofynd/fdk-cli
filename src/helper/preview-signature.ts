@@ -18,16 +18,28 @@ export interface PreviewSignInput {
     path: string; // pathname + search (e.g. "/p/x?themeId=1")
     body: string; // exact serialized request body
     headers?: Record<string, string>; // e.g. { 'x-fp-cli': '8.0.12' }
+    kid?: string | null; // session key id from skywarp; signed AND returned when set
 }
+
+export const PREVIEW_KID_HEADER = 'x-fp-preview-kid';
+
+export type PreviewSignatureHeaders = {
+    'x-fp-date': string;
+    'x-fp-signature': string;
+    'x-fp-preview-kid'?: string;
+};
 
 export function buildPreviewSignatureHeaders(
     secret: string,
     input: PreviewSignInput,
-): { 'x-fp-date': string; 'x-fp-signature': string } {
+): PreviewSignatureHeaders {
     if (!secret) {
         throw new Error('preview signature secret is required');
     }
     const headers: Record<string, string> = { ...(input.headers || {}), host: input.host };
+    // x-fp-* headers are part of the canonical string, so the kid is bound to this
+    // signature: swapping it in transit makes the edge's HMAC mismatch.
+    if (input.kid) headers[PREVIEW_KID_HEADER] = input.kid;
     const signingOptions = {
         method: input.method,
         host: input.host,
@@ -36,8 +48,11 @@ export function buildPreviewSignatureHeaders(
         headers,
     };
     const out = sign(signingOptions, { secret });
-    return {
+    const result: PreviewSignatureHeaders = {
         'x-fp-date': out['x-fp-date'],
         'x-fp-signature': out['x-fp-signature'],
     };
+    // Returned with the signature so callers always send exactly what was signed.
+    if (input.kid) result[PREVIEW_KID_HEADER] = input.kid;
+    return result;
 }

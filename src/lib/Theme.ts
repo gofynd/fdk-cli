@@ -98,6 +98,7 @@ export default class Theme {
     static SRC_ARCHIVE_FOLDER = path.join('.fdk', 'archive');
     static SETTING_LOADER_FILE = path.join('.fdk', 'setting-loader.js');
     static ZIP_FILE_NAME = `archive.zip`;
+    static SRC_ZIP_EXCLUDED_FILES = ['debug.log'];
     static TEMPLATE_THEME_URL = 'https://github.com/gofynd/Astra.git';
 
     public static getSettingsDataPath() {
@@ -2797,8 +2798,12 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
         try {
             await fs.mkdir(to);
             const files = await fs.readdir(from);
+            // debug.log is written to the project root by `--verbose` / `--debug` and can
+            // be many MB; it must never end up in the uploaded theme source zip.
             const nonHiddenFiles = files.filter(
-                (file) => !file.startsWith('.'),
+                (file) =>
+                    !file.startsWith('.') &&
+                    !Theme.SRC_ZIP_EXCLUDED_FILES.includes(file),
             );
 
             for (let j = 0; j < nonHiddenFiles.length; j++) {

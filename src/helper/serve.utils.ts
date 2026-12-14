@@ -22,6 +22,7 @@ import { createProxyMiddleware, fixRequestBody } from 'http-proxy-middleware';
 import { addSignatureFn } from '../lib/api/helper/interceptors';
 import ThemePreviewService from '../lib/api/services/theme-preview.service';
 import { buildPreviewSignatureHeaders } from './preview-signature';
+import { dumpPreviewCurl } from './preview-dump'; // TEMP debugging aid
 const { transformRequest } = axios.defaults;
 import webpackDevMiddleware from 'webpack-dev-middleware';
 import webpackHotMiddleware from 'webpack-hot-middleware';
@@ -73,15 +74,18 @@ export function getFullLocalUrl(port) {
 // serializes (we sign JSON.stringify(bodyObj) to match the wire bytes).
 async function previewSignatureHeaders(urlStr, bodyObj, applicationId) {
     try {
-        const secret = await ThemePreviewService.getPreviewSecret(applicationId);
-        if (!secret) return {};
+        const creds = await ThemePreviewService.getPreviewSecret(applicationId);
+        if (!creds) return {};
         const u = new URL(urlStr);
-        return buildPreviewSignatureHeaders(secret, {
+        // Returns x-fp-date + x-fp-signature (+ x-fp-preview-kid when skywarp issued
+        // one); both callers spread these into the request headers as-is.
+        return buildPreviewSignatureHeaders(creds.secret, {
             method: 'POST',
             host: u.host,
             path: u.pathname + u.search,
             body: JSON.stringify(bodyObj),
             headers: { 'x-fp-cli': `${packageJSON.version}` },
+            kid: creds.kid,
         });
     } catch (err) {
         Logger.warn(
@@ -654,6 +658,8 @@ export async function startReactServer({ domain, host, isHMREnabled, port }) {
             const skyfireSig = await previewSignatureHeaders(
                 skyfireUrl.toString(), skyfireBody, currentContext.application_id,
             );
+            // TEMP (remove before publish): FDK_DUMP_PREVIEW_CURL=1 dumps this exact POST.
+            dumpPreviewCurl(skyfireUrl.toString(), { ...headers, ...skyfireSig }, skyfireBody);
             const { data: html } = await axios
                 .post(
                     skyfireUrl.toString(),
