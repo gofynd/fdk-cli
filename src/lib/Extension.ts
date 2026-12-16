@@ -40,7 +40,8 @@ import {
     getRepoUrlForTemplate,
     getTemplateChoices,
     INIT_ACTION_LIST,
-    PROJECT_REPOS
+    PROJECT_REPOS,
+    SIGNAL_EXIT_CODES
 } from '../helper/constants';
 import { cloneGitRepository } from '../helper/clone_git_repository';
 
@@ -52,6 +53,23 @@ export default class Extension {
      */
     public static async initExtensionHandler(options: Object) {
         let answers: Object = {};
+        let createdTargetDir = false;
+        const cleanupCreatedDir = () => {
+            try {
+                if (createdTargetDir && answers && answers.targetDir && fs.existsSync(answers.targetDir)) {
+                    fs.removeSync(answers.targetDir);
+                    Debug(`Cleaned up directory: ${answers.targetDir}`);
+                }
+            } catch (cleanupError) {
+                Debug(`Failed to cleanup directory: ${answers?.targetDir}. Error: ${cleanupError.message}`);
+            }
+        };
+        const handleSignal = (signal: 'SIGINT' | 'SIGTERM') => {
+            cleanupCreatedDir();
+            process.exit(SIGNAL_EXIT_CODES[signal]);
+        };
+        const onSigInt = () => handleSignal('SIGINT');
+        const onSigTerm = () => handleSignal('SIGTERM');
         try {
             let selected_ext_type;
             let action = INIT_ACTIONS.create_extension;
@@ -223,22 +241,22 @@ export default class Extension {
                 ...answers,
                 ...prompt_answers,
             };
-            
+
+            createdTargetDir = true;
+            process.once('SIGINT', onSigInt);
+            process.once('SIGTERM', onSigTerm);
+
             await Extension.createExtension(answers, action === INIT_ACTIONS.create_extension);
         } catch (error) {
-            // Cleanup: Remove the target directory if it was created
-            try {
-                if (answers && answers.targetDir && fs.existsSync(answers.targetDir)) {
-                    fs.removeSync(answers.targetDir);
-                    Debug(`Cleaned up directory: ${answers.targetDir}`);
-                }
-            } catch (cleanupError) {
-                Debug(`Failed to cleanup directory: ${answers?.targetDir}. Error: ${cleanupError.message}`);
-            }
+            // Cleanup: Remove the target directory only if it was created during this run
+            cleanupCreatedDir();
             // Suggest running in Debug mode
             let message = error && error.message ? error.message : String(error);
             message += `\n${chalk.yellow('Tip:')} Try running the command again with ${chalk.cyan('--debug')} for more details.`;
             throw new CommandError(message, error.code);
+        } finally {
+            process.off('SIGINT', onSigInt);
+            process.off('SIGTERM', onSigTerm);
         }
     }
 
@@ -371,8 +389,11 @@ export default class Extension {
                 await Extension.installDependencies(answers);
                 spinner.succeed();
             } catch (error) {
-                Debug(JSON.stringify(error));
+                Debug(error?.message || JSON.stringify(error));
                 spinner.fail();
+                if (error?.message) {
+                    Logger.warn(error.message);
+                }
             }
 
             if (isRegisterExtension) {

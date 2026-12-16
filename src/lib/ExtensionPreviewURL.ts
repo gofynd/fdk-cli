@@ -228,15 +228,38 @@ export default class ExtensionPreviewURL {
 
 
             // install project dependencies
-            for(const projectConfig of projectConfigs){
+            for (const projectConfig of projectConfigs) {
                 if (projectConfig['install']) {
-                    Logger.info(`Installing dependencies for ${projectConfig['roles'].join(' and ')} project`)
-                    try{
-                        await extension.execCommand(projectConfig['install'], {cwd: projectConfig['configFilePath']}, `Successfully Installed dependencies for ${projectConfig['roles'].join(' and ')} project\n\n`)
-                    }
-                    catch(error){
+                    Logger.info(
+                        `Installing dependencies for ${projectConfig['roles'].join(' and ')} project`,
+                    );
+                    try {
+                        await extension.execCommand(
+                            projectConfig['install'],
+                            {
+                                cwd: projectConfig['configFilePath'],
+                                env: {
+                                    ...process.env,
+                                    npm_config_engine_strict: 'false',
+                                },
+                            },
+                            `Successfully Installed dependencies for ${projectConfig['roles'].join(' and ')} project\n\n`,
+                        );
+                    } catch (error) {
                         Debug(error);
-                        throw new CommandError(error.shortMessage, error.code);
+                        const errDetail = String(
+                            error?.stderr || error?.message || error?.shortMessage || '',
+                        );
+                        let message =
+                            error?.shortMessage ||
+                            error?.message ||
+                            `Command failed: ${projectConfig['install']}`;
+                        if (CONSTANTS.NATIVE_ADDON_BUILD_ERROR_PATTERN.test(errDetail)) {
+                            message +=
+                                `\n${chalk.yellow('Tip:')} Native addon compilation failed (e.g. sqlite3 / node-gyp on Node 26 with Python 3.12+). ` +
+                                `Upgrade native dependencies (e.g. sqlite3 >= 6) or install Python setuptools.`;
+                        }
+                        throw new CommandError(message, error?.code);
                     }
                 }
             }
@@ -322,11 +345,13 @@ export default class ExtensionPreviewURL {
                         }
                     }).catch((error) => {
                         Debug(error);
-                        if(['SIGINT', 'SIGUSR1', 'SIGUSR2'].includes(error.signal) || error.code == 0 || error.code == 130 || error.exitCode == 130){
+                        if(['SIGINT', 'SIGUSR1', 'SIGUSR2'].includes(error?.signal) || error?.code == 0 || error?.code == 130 || error?.exitCode == 130){
                             Logger.info(`Shuting down ${projectConfig['roles'].join(' and ')} process.`);
                         }
                         else{
-                            throw new CommandError(error.shortMessage, error.code);
+                            const errMsg = error?.shortMessage || error?.message || 'Dev server exited unexpectedly';
+                            Logger.error(`${error?.code || ErrorCodes.NOT_KNOWN.code} - ${errMsg}`);
+                            process.exitCode = 1;
                         }
                     })
                 }
@@ -414,31 +439,27 @@ export default class ExtensionPreviewURL {
       };
 
     async execCommand(command : string, options: ServerOptions = {}, successExitMessage: string = undefined) {
-        try {
-            const subprocess = execa.command(command, {
-                cwd: options.cwd || process.cwd(),
-                env: options.env || process.env,
-                shell: true,
-            });
+        const subprocess = execa(command, {
+            cwd: options.cwd || process.cwd(),
+            env: options.env || process.env,
+            shell: true,
+        });
 
-            // Forward stdout and stderr to the main process
-            subprocess.stdout.pipe(process.stdout);
-            subprocess.stderr.pipe(process.stderr);
+        // Forward stdout and stderr to the main process
+        subprocess.stdout?.pipe(process.stdout);
+        subprocess.stderr?.pipe(process.stderr);
 
-            // Handle process exit
-            subprocess.on('exit', (code) => {
-                if(successExitMessage && (code == 0 || code == 130)){
-                    Logger.info(successExitMessage);
-                }
-            });
+        // Handle process exit
+        subprocess.on('exit', (code) => {
+            if(successExitMessage && (code == 0 || code == 130)){
+                Logger.info(successExitMessage);
+            }
+        });
 
-            // Store the subprocess
-            serverProcesses.push(subprocess);
+        // Store the subprocess
+        serverProcesses.push(subprocess);
 
-            return subprocess;
-        } catch (error) {
-            Logger.error(`Error while executing command "${command}":`, error.message);
-        }
+        return subprocess;
     }
 
     public readAndValidateFDKExtConfigFiles(){
