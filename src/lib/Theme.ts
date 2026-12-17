@@ -1491,7 +1491,7 @@ private static async getAvailableReactSectionsForSync(sections, sectionChunkingE
             },
             process: {
                 versions: {
-                    node: 'v20',
+                    node: process.versions.node,
                 },
             },
         };

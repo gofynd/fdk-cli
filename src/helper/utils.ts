@@ -14,6 +14,7 @@ import * as acorn from 'acorn';
 import * as walk from 'acorn-walk';
 import * as escodegen from 'escodegen';
 import { createDirectory } from './file.utils';
+import { NATIVE_ADDON_BUILD_ERROR_PATTERN } from './constants';
 import { DEFAULT_CONTEXT } from '../lib/ThemeContext';
 import glob from 'glob'
 
@@ -149,44 +150,49 @@ export const evaluateModule = (code) => {
 export const installJavaPackages = async (
     targetDir: string = process.cwd(),
 ) => {
-    return new Promise(async (resolve, reject) => {
+    try {
         await execa('mvn', ['clean'], { cwd: targetDir });
-        let exec = execa('mvn', ['package', '-DskipTests'], { cwd: targetDir });
-        exec.stdout.on('data', (data) => {
+        const exec = execa('mvn', ['package', '-DskipTests'], { cwd: targetDir });
+        exec.stdout?.on('data', (data) => {
             Debug(data);
         });
-        exec.stderr.on('data', (data) => {
+        exec.stderr?.on('data', (data) => {
             Debug(data);
         });
-        exec.on('exit', (code) => {
-            if (!code) {
-                return resolve(code);
-            }
-            reject({ message: 'Node Modules Installation Failed' });
-        });
-    });
+        const result = await exec;
+        return result.exitCode;
+    } catch (error) {
+        Debug(error?.stderr || error?.message || error);
+        throw new Error('Java Packages Installation Failed');
+    }
 };
 
 export const installNpmPackages = async (targetDir: string = process.cwd()) => {
-    return new Promise(async (resolve, reject) => {
+    try {
         // Third-party theme/extension trees must not inherit fdk-cli's engine-strict (or parent .npmrc).
-        let exec = execa('npm', ['i'], {
+        const exec = execa('npm', ['i'], {
             cwd: targetDir,
             env: { ...process.env, npm_config_engine_strict: 'false' },
         });
-        exec.stdout.on('data', (data) => {
+        exec.stdout?.on('data', (data) => {
             Debug(data);
         });
-        exec.stderr.on('data', (data) => {
+        exec.stderr?.on('data', (data) => {
             Debug(data);
         });
-        exec.on('exit', (code) => {
-            if (!code) {
-                return resolve(code);
-            }
-            reject({ message: 'Node Modules Installation Failed' });
-        });
-    });
+        const result = await exec;
+        return result.exitCode;
+    } catch (error) {
+        Debug(error?.stderr || error?.message || error);
+        const detail = String(error?.stderr || error?.message || '');
+        if (NATIVE_ADDON_BUILD_ERROR_PATTERN.test(detail)) {
+            throw new Error(
+                'Node Modules Installation Failed (native addon build via node-gyp failed). ' +
+                    'On Node 22+ with Python 3.12+, upgrade native dependencies (e.g. sqlite3 >= 6) or install Python setuptools, then run `npm i` manually.',
+            );
+        }
+        throw new Error('Node Modules Installation Failed');
+    }
 };
 
 /**

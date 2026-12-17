@@ -120,3 +120,22 @@ export const PROJECT_REPOS = {
     [TEMPLATES['node-react'].name]: TEMPLATES['node-react'].repo,
     [TEMPLATES['payment-node-react'].name]: TEMPLATES['payment-node-react'].repo
 };
+
+export const ZIP_FILE_MODES = {
+    IFMT: 0o170000,
+    IFDIR: 0o040000,
+    IFLNK: 0o120000,
+    DEFAULT_DIR_MODE: 0o755,
+    DEFAULT_FILE_MODE: 0o644,
+    PERMISSION_MASK: 0o777,
+};
+
+export const ZIP_MACOS_METADATA_PREFIX = '__MACOSX/';
+
+export const NATIVE_ADDON_BUILD_ERROR_PATTERN =
+    /node-gyp|gyp ERR!|No module named ['"]distutils['"]/i;
+
+export const SIGNAL_EXIT_CODES = {
+    SIGINT: 130,
+    SIGTERM: 143,
+};
