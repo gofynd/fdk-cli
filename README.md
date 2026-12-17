@@ -732,14 +732,16 @@ fdk graphql introspection-token [options]
 ```sh
 fdk graphql introspection-token
 
-# use it in a script
-export INTROSPECTION_TOKEN=$(fdk graphql introspection-token --raw)
+# use it in a script (stops if the command fails, e.g. not logged in)
+INTROSPECTION_TOKEN=$(fdk graphql introspection-token --raw) || exit 1
 curl -X POST "https://<api-domain>/service/application/graphql" \
   -H "Authorization: Bearer <base64(application_id:application_token)>" \
   -H "x-fp-introspection-token: $INTROSPECTION_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"query":"{ __schema { queryType { name } } }"}'
 ```
+
+> With `--raw` or `--json`, only the token (or JSON) is printed to stdout; notices and errors go to stderr.
 
 > Do not share the token or commit it to a repository. With `--verbose`, the token is also written to `debug.log`.
 
