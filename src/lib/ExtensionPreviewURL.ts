@@ -256,7 +256,7 @@ export default class ExtensionPreviewURL {
                             `Command failed: ${projectConfig['install']}`;
                         if (CONSTANTS.NATIVE_ADDON_BUILD_ERROR_PATTERN.test(errDetail)) {
                             message +=
-                                `\n${chalk.yellow('Tip:')} Native addon compilation failed (e.g. sqlite3 / node-gyp on Node 26 with Python 3.12+). ` +
+                                `\n${chalk.yellow('Tip:')} Native addon compilation failed (e.g. sqlite3 / node-gyp on Node 22+ with Python 3.12+). ` +
                                 `Upgrade native dependencies (e.g. sqlite3 >= 6) or install Python setuptools.`;
                         }
                         throw new CommandError(message, error?.code);

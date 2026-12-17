@@ -188,7 +188,7 @@ export const installNpmPackages = async (targetDir: string = process.cwd()) => {
         if (NATIVE_ADDON_BUILD_ERROR_PATTERN.test(detail)) {
             throw new Error(
                 'Node Modules Installation Failed (native addon build via node-gyp failed). ' +
-                    'On Node 26 with Python 3.12+, upgrade native dependencies (e.g. sqlite3 >= 6) or install Python setuptools, then run `npm i` manually.',
+                    'On Node 22+ with Python 3.12+, upgrade native dependencies (e.g. sqlite3 >= 6) or install Python setuptools, then run `npm i` manually.',
             );
         }
         throw new Error('Node Modules Installation Failed');

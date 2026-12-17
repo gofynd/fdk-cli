@@ -5,9 +5,10 @@
 const chalk = require('chalk');
 
 const currentNodeVersion = process.versions.node;
-const semver = currentNodeVersion.split('.');
-const major = Number(semver[0]);
-const minCompatibleVersion = 26;
+const [major, minor] = currentNodeVersion.split('.').map(Number);
+const minCompatibleMajor = 22;
+const minCompatibleMinor = 15;
+const minCompatibleVersion = `${minCompatibleMajor}.${minCompatibleMinor}.0`;
 
 const bootstrap = async () => {
     const { init, parseCommands } = require('../dist/fdk');
@@ -15,10 +16,13 @@ const bootstrap = async () => {
     parseCommands();
     return program;
 };
-if (major < minCompatibleVersion) {
+if (
+    major < minCompatibleMajor ||
+    (major === minCompatibleMajor && minor < minCompatibleMinor)
+) {
     console.error(
         chalk.red(
-            `It looks like you're using an older version of Node.js ${currentNodeVersion}. Please upgrade to version ${minCompatibleVersion}.X.X or higher to use this tool.`,
+            `It looks like you're using an older version of Node.js ${currentNodeVersion}. Please upgrade to version ${minCompatibleVersion} or higher to use this tool.`,
         ),
     );
     process.exit(1);
