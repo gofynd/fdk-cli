@@ -18,7 +18,6 @@ import UploadService, {
     getUniqueFileName,
 } from '../lib/api/services/upload.service';
 import Configstore, { CONFIG_KEYS } from '../lib/Config';
-import { createProxyMiddleware, fixRequestBody } from 'http-proxy-middleware';
 import { addSignatureFn } from '../lib/api/helper/interceptors';
 import ThemePreviewService from '../lib/api/services/theme-preview.service';
 import { buildPreviewSignatureHeaders } from './preview-signature';
@@ -142,6 +141,7 @@ function createPreProxyMiddleware(
 }
 
 function applyProxy(app: any) {
+    const { createProxyMiddleware, fixRequestBody } = require('http-proxy-middleware');
     const currentContext = getActiveContext();
     const currentDomain = `https://${currentContext.domain}`;
     let httpsAgent;
@@ -162,8 +162,10 @@ function applyProxy(app: any) {
         target: currentDomain, // target host
         changeOrigin: true, // needed for virtual hosted sites
         cookieDomainRewrite: '127.0.0.1', // rewrite cookies to localhost
-        onProxyReq: fixRequestBody,
-        onError: (error) => Logger.error(error),
+        on: {
+            proxyReq: fixRequestBody,
+            error: (error) => Logger.error(error),
+        },
         agent: httpsAgent,
     };
 

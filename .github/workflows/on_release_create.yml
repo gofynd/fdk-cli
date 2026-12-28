@@ -14,7 +14,7 @@ jobs:
             - uses: actions/checkout@v4
             - uses: actions/setup-node@v4
               with:
-                  node-version: '20.x'
+                  node-version: '26.x'
                   registry-url: 'https://registry.npmjs.org'
             - run: npm install
             - run: node ./scripts/stableReleaseCheck.js
@@ -37,7 +37,7 @@ jobs:
 
             - uses: actions/setup-node@v4
               with:
-                node-version: '24.x' # Node 24+ required for full OIDC support
+                node-version: '26.x' # Node 26 LTS with full OIDC support
                 registry-url: 'https://registry.npmjs.org'
                 # When trusted publishing is configured, npm automatically uses OIDC
             

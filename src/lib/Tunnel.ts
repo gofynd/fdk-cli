@@ -60,7 +60,7 @@ export default class Tunnel {
         // ALWAYS USE HTTP2 PROTOCOL
         process.env.TUNNEL_TRANSPORT_PROTOCOL = 'http2';
 
-        if (!fs.existsSync(bin)) {
+        if (!bin || typeof bin !== 'string' || !fs.existsSync(bin)) {
             Debug(`Cloudflare tunnel binary is not found in bin dir: ${bin}\nDownloading cloudflare...`);
             try{
                 await install(bin);

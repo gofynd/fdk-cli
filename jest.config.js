@@ -3,6 +3,7 @@ module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   roots: ['<rootDir>/src/__tests__'],
+  setupFilesAfterEnv: ['<rootDir>/src/__tests__/jest.setup.ts'],
 
   verbose: true,
   detectOpenHandles: true,

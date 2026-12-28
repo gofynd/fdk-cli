@@ -1,7 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import axios from 'axios';
-import extract from 'extract-zip';
+import { extractZip } from './archive';
 import Debug from './../lib/Debug';
 import { moveDirContent } from './utils';
 import { TEMP_DIR_NAME } from './constants';
@@ -87,7 +87,7 @@ async function extractZipFile(zipFilePath: string, extractTo: string): Promise<v
   const absoluteExtractTo = path.isAbsolute(extractTo) ? extractTo : path.resolve(extractTo);
   Debug(`Extracting ZIP file ${zipFilePath} to ${absoluteExtractTo}`);
   try {
-    await extract(zipFilePath, { dir: absoluteExtractTo });
+    await extractZip(zipFilePath, absoluteExtractTo);
     Debug(`ZIP file extracted to ${absoluteExtractTo}`);
   } catch (error) {
     Debug(`Error extracting ZIP file: ${error.message}`);

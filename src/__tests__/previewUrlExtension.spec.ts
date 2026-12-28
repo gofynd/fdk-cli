@@ -64,44 +64,43 @@ jest.mock('configstore', () => {
 
 jest.mock('cloudflared', () => ({
     tunnel: jest.fn().mockImplementation(() => ({
-      url: Promise.resolve(CLOUDFLARED_TEST_URL),
-      connections: [],
-      child: {
-        stdout: {
-          on: jest.fn(),
-          pipe: jest.fn(),
+        url: Promise.resolve(CLOUDFLARED_TEST_URL),
+        connections: [],
+        child: {
+            stdout: {
+                on: jest.fn(),
+                pipe: jest.fn(),
+            },
+            stderr: {
+                on: jest.fn(),
+                pipe: jest.fn(),
+            },
         },
-        stderr: {
-          on: jest.fn(),
-          pipe: jest.fn(),
-        },
-      },
-      stop: jest.fn(),
+        stop: jest.fn(),
     })),
-    bin: () => {},
-    install: () => {}
-  }));
+    bin: '/mock/cloudflared',
+    install: () => {},
+}));
   
   
-  jest.mock('execa', () => {
-    const originalExeca = jest.requireActual('execa');
-    originalExeca.command = jest.fn().mockImplementation((command, options) => {
-        console.log("Running command ", command);
-        console.log("Passed Options ", options);
+jest.mock('execa', () => {
+    const mockExeca: any = jest.fn().mockImplementation((command, options) => {
+        console.log('Running command ', command);
+        console.log('Passed Options ', options);
 
-        return {
-          stdout: { pipe: jest.fn() },
-          stderr: { pipe: jest.fn() },
-          on: jest.fn((event, handler) => {
+        const p: any = Promise.resolve({ stdout: '', stderr: '', exitCode: 0 });
+        p.stdout = { pipe: jest.fn(), on: jest.fn() };
+        p.stderr = { pipe: jest.fn(), on: jest.fn() };
+        p.on = jest.fn((event, handler) => {
             if (event === 'exit') {
-              handler(0);
+                handler(0);
             }
-          }),
-        };
+        });
+        return p;
     });
-    
-    return originalExeca;
-})
+    mockExeca.command = mockExeca;
+    return mockExeca;
+});
 
 jest.mock('inquirer');
 
