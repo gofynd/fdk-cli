@@ -33,6 +33,8 @@ const CONFIGURATION_URL = () =>
 const MIXMASTER_URL = (serverType: string) =>
     getBaseURL() + `/service/${serverType}/partners/v` + apiVersion;
 const ASSET_URL = () => getBaseURL() + '/service/partner/assets/v2.0';
+const SKYWARP_PARTNER_URL = () =>
+    getBaseURL() + '/service/partner/authorization/v' + apiVersion;
 
 const LOCALES_URL = () => getBaseURL() + '/service/partner/content/v' + apiVersion;
 const PAYMENT_URL = () => getBaseURL() + '/service/partner/payment/v' + apiVersion;
@@ -235,6 +237,13 @@ export const URLS = {
         return urlJoin(
             THEME_URL(),
             `organization/${organization_id}/extension-section/${extension_id}/${binding_name}?accountType=${accountType}&type=${framework}`,
+        );
+    },
+    // GRAPHQL
+    GRAPHQL_INTROSPECTION_TOKEN: (): string => {
+        return urlJoin(
+            SKYWARP_PARTNER_URL(),
+            `/organization/${getOrganizationId()}/graphql/introspection-token`,
         );
     },
     // Organization

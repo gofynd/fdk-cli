@@ -25,6 +25,7 @@ import {
     ALL_THEME_COMMANDS,
 } from './helper/constants';
 import { getPlatformUrls } from './lib/api/services/url';
+import { isMachineReadableOutput, writeNotice } from './helper/outputMode';
 import * as Sentry from '@sentry/node';
 const packageJSON = require('../package.json');
 
@@ -113,8 +114,9 @@ Command.prototype.asyncAction = async function (asyncFn: Action) {
             }
 
             if (process.env.FDK_EXTRA_CA_CERTS) {
-                Logger.info(
+                writeNotice(
                     `Using CA file from ${process.env.FDK_EXTRA_CA_CERTS}`,
+                    (message) => Logger.info(message),
                 );
             }
 
@@ -133,7 +135,9 @@ Command.prototype.asyncAction = async function (asyncFn: Action) {
             }
 
             if (process.env.FDK_SSL_NO_VERIFY == 'true') {
-                Logger.warn(`Bypassing SSL verification`);
+                writeNotice(`Bypassing SSL verification`, (message) =>
+                    Logger.warn(message),
+                );
             }
 
             // check if user is logged in and context is set
@@ -219,27 +223,34 @@ Command.prototype.asyncAction = async function (asyncFn: Action) {
             // TODO: Error reporting from user logic can be added here
 
             // TODO: Find better ways to consolidate error messages
+            // With --raw / --json, errors go to stderr so a script capturing
+            // stdout never mistakes an error message for the command's output.
             if (err instanceof CommandError) {
                 const message = `${err.code} - ${err.message} `;
-                Logger.error(message);
+                writeNotice(message, (text) => Logger.error(text));
             } else if (err.code === 'SELF_SIGNED_CERT_IN_CHAIN') {
                 const message = `${ErrorCodes.VPN_ISSUE.code} - ${ErrorCodes.VPN_ISSUE.message} `;
-                Logger.error(message);
+                writeNotice(message, (text) => Logger.error(text));
             } else {
                 // on report call sentry capture exception
                 Sentry.captureException(err, {
                     // add extra details in sentry
                     extra: extraSentryDetails()
                 });
-                Logger.error(err);
+                if (isMachineReadableOutput()) {
+                    writeNotice(String(err?.message ?? err), () => {});
+                } else {
+                    Logger.error(err);
+                }
             }
             let parent = args[1].parent;
             while (parent.parent) parent = parent.parent;
             if (!parent._optionValues.debug && !(err instanceof CommandError)) {
-                Logger.warn(
+                writeNotice(
                     `Pass ${chalk.yellowBright(
                         '--debug',
                     )} flag to get detailed logs, it will generate debug.log file in your current folder`,
+                    (text) => Logger.warn(text),
                 );
             }
             Debug(err);
@@ -386,12 +397,13 @@ Run the following command to upgrade:
         allowed_update_version_types.includes(versionChange) &&
         isCurrentLessThanLatest
     ) {
-        console.log(
+        writeNotice(
             successBox({
                 text: major
                     ? chalk.red(logMessage)
                     : chalk.green(logMessage),
             }),
+            (message) => console.log(message),
         );
 
         if (major) {
